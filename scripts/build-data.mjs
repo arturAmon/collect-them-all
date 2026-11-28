@@ -242,6 +242,18 @@ const VG_GAME = {
   'legends-za': 'za', 'mega-dimension': 'za',
 };
 const GAME_ORDER = ['lgpe', 'swsh', 'bdsp', 'pla', 'sv', 'za'];
+// Generation of each version group, used to place forms in the generation they debuted in
+const VG_GEN = {
+  'red-blue': 1, yellow: 1, 'red-green-japan': 1, 'blue-japan': 1,
+  'gold-silver': 2, crystal: 2,
+  'ruby-sapphire': 3, emerald: 3, 'firered-leafgreen': 3, colosseum: 3, xd: 3,
+  'diamond-pearl': 4, platinum: 4, 'heartgold-soulsilver': 4,
+  'black-white': 5, 'black-2-white-2': 5,
+  'x-y': 6, 'omega-ruby-alpha-sapphire': 6,
+  'sun-moon': 7, 'ultra-sun-ultra-moon': 7, 'lets-go-pikachu-lets-go-eevee': 7,
+  'sword-shield': 8, 'the-isle-of-armor': 8, 'the-crown-tundra': 8, 'brilliant-diamond-shining-pearl': 8, 'legends-arceus': 8,
+  'scarlet-violet': 9, 'the-teal-mask': 9, 'the-indigo-disk': 9, 'legends-za': 9, 'mega-dimension': 9,
+};
 function gamesOf(poke) {
   const set = new Set();
   for (const m of poke?.moves ?? []) for (const d of m.version_group_details) if (VG_GAME[d.version_group.name]) set.add(VG_GAME[d.version_group.name]);
@@ -262,7 +274,7 @@ await pool(species, 8, async (s) => {
   const defaultGames = gamesOf(await get(`pokemon/${defaultVariety.pokemon.name}`));
   if (s.has_gender_differences && !s.varieties.some((v) => /-female$/.test(v.pokemon.name))) {
     const slug = `${baseSlug}-f`;
-    if (await checkSprite(slug)) { out.push([slug, 'Female', 'g', defaultGames]); seen.add(slug); }
+    if (await checkSprite(slug)) { out.push([slug, 'Female', 'g', defaultGames, GEN[s.generation.name]]); seen.add(slug); }
   }
   for (const v of s.varieties) {
     const poke = await get(`pokemon/${v.pokemon.name}`);
@@ -285,7 +297,10 @@ await pool(species, 8, async (s) => {
       const label = formLabel(form, display, region, rest);
       if (SKIP_FIRST_FORM_LABEL.test(label)) continue;
       seen.add(found);
-      out.push([found, label, region ? 'r' : /female/i.test(fname) ? 'g' : 'f', games]);
+      const kind = region ? 'r' : /female/i.test(fname) ? 'g' : 'f';
+      // Debut generation; gender forms always count as the species' own generation
+      const debut = kind === 'g' ? GEN[s.generation.name] : VG_GEN[form?.version_group?.name] ?? GEN[s.generation.name];
+      out.push([found, label, kind, games, debut]);
       if (!v.is_default && i === 0) formVarietyIds.set(found, poke.id);
       slugByApiForm.set(fname, found);
     }
@@ -388,7 +403,7 @@ for (const s of species) {
   }
   if (s.varieties.some((v) => v.pokemon.name.includes('-gmax'))) entry.gmax = 1;
   const forms = formsBySpecies.get(s.name);
-  if (forms?.length) entry.forms = forms.map((f) => (formVarietyIds.has(f[0]) ? [...f, 1] : f));
+  if (forms?.length) entry.forms = forms.map(([slug, label, kind, games, debut]) => [slug, label, kind, games, formVarietyIds.has(slug) ? 1 : 0, debut]);
   pokemon.push(entry);
 }
 

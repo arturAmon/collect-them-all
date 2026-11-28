@@ -2,7 +2,7 @@ import { ALL_DEXES, BY_KEY, DexEntry, DexId, ENTRIES, FormKind, GAMES, SPECIES, 
 import { BOX_SIZE, Box, Mon, newBox, uid } from './store';
 import { speciesDexFamilies } from './speciesOrder';
 
-export type PresetLayout = 'national' | 'generations' | 'games' | 'regional' | 'gmax' | 'species';
+export type PresetLayout = 'national' | 'generations' | 'games' | 'regional' | 'gmax' | 'species' | 'appearance';
 
 export interface PresetOptions {
   layout: PresetLayout;
@@ -30,6 +30,15 @@ const entriesFor = (speciesIds: number[], forms: FormKind[]): DexEntry[] => {
 function sections(o: PresetOptions): Section[] {
   if (o.layout === 'gmax') {
     return [{ label: 'G-Max', entries: ENTRIES.filter((e) => canGmax(e.key) && e.formKind !== 'g' /* one per species: the main (♀) entry */) }];
+  }
+  if (o.layout === 'appearance') {
+    // Each species and form in the generation it debuted in, then by National Dex number
+    // (Meowth in Gen 1, Alolan Meowth in Gen 7, Galarian Meowth in Gen 8).
+    const sorted = ENTRIES.filter((e) => !e.formKind || o.forms.includes(e.formKind)).sort(
+      (a, b) => a.debutGen - b.debutGen || a.id - b.id || a.order - b.order
+    );
+    if (!o.sectionBreaks) return [{ label: '', entries: sorted }];
+    return Array.from({ length: 9 }, (_, i) => ({ label: `Gen ${i + 1}`, entries: sorted.filter((e) => e.debutGen === i + 1) }));
   }
   if (o.layout === 'species') {
     const fams = speciesDexFamilies(o.forms);
@@ -90,10 +99,12 @@ export function buildBoxes(o: PresetOptions): Box[] {
     const nums = mons.map((m) => BY_KEY.get(m.key)!.id);
     const first = BY_KEY.get(mons[0]?.key ?? '');
     const last = BY_KEY.get(mons[mons.length - 1]?.key ?? '');
-    // Species order isn't numeric, so those boxes are named by their first and last species
+    // These orders aren't numeric, so boxes are named by their first and last Pokémon.
+    // Appearance order mixes forms in among other species, so it uses full names (e.g. "Galarian Articuno").
+    const label2 = (e: typeof first) => (o.layout === 'appearance' ? e!.name.replace(/ [♀♂]$/, '') : e!.speciesName);
     const r =
-      o.layout === 'species' && first && last
-        ? first.id === last.id ? first.speciesName : `${first.speciesName} – ${last.speciesName}`
+      (o.layout === 'species' || o.layout === 'appearance') && first && last
+        ? label2(first) === label2(last) ? label2(first) : `${label2(first)} – ${label2(last)}`
         : nums.length ? range(Math.min(...nums), Math.max(...nums)) : '';
     b.name = label ? `${label} · ${n}` : r || `Box ${boxes.length}`;
   };
@@ -133,6 +144,7 @@ export const QUICK_PRESETS: QuickPreset[] = [
   { id: 'living', title: 'Living Dex', desc: 'Every species plus Alolan, Galarian, Hisuian and Paldean forms.', options: { layout: 'national', forms: R, shiny: false, sectionBreaks: false } },
   { id: 'formdex', title: 'Living Form Dex', desc: 'Every form HOME can store: regional, female, Unown, Vivillon, Alcremie and more.', options: { layout: 'national', forms: ALL, shiny: false, sectionBreaks: false } },
   { id: 'species', title: 'Species Dex order', desc: 'Evolution families kept together (Pichu before Pikachu), with Paradox, regional and look-alike relatives beside them.', options: { layout: 'species', forms: R, shiny: false, sectionBreaks: false } },
+  { id: 'appearance', title: 'Appearance order', desc: 'Every Pokémon and form in the generation it debuted: Meowth in Gen 1, Alolan Meowth in Gen 7, Galarian Meowth in Gen 8.', options: { layout: 'appearance', forms: R, shiny: false, sectionBreaks: true } },
   { id: 'shiny', title: 'Shiny Dex', desc: 'National Dex order with shiny sprites.', options: { layout: 'national', forms: [], shiny: true, sectionBreaks: false } },
   { id: 'gens', title: 'By generation', desc: 'Each generation starts on a fresh box.', options: { layout: 'generations', forms: R, shiny: false, sectionBreaks: true } },
   { id: 'games', title: 'By game', desc: 'Each species in the first Switch game it appears in, in release order.', options: { layout: 'games', forms: R, shiny: false, sectionBreaks: true } },

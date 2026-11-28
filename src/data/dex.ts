@@ -20,8 +20,8 @@ interface RawSpecies {
   evo?: [string, string[]];
   /** Evolution methods that lead to a specific form, keyed by the form's sprite slug */
   formEvo?: Record<string, string[]>;
-  /** [sprite slug, label, kind, Switch games it exists in (space separated), 1 if it has its own encounter data] */
-  forms?: [string, string, FormKind, string?, number?][];
+  /** [sprite slug, label, kind, Switch games it exists in (space separated), 1 if it has its own encounter data, debut generation] */
+  forms?: [string, string, FormKind, string, number, number][];
 }
 
 /** One storable entry: a species or one of its forms. */
@@ -38,6 +38,8 @@ export interface DexEntry {
   games?: string[];
   /** For forms: encounters.json has data keyed by this entry's key */
   ownEncounters?: boolean;
+  /** Generation this species or form first appeared in (Galarian Meowth: 8) */
+  debutGen: number;
   gen: number;
   species: RawSpecies;
   order: number; // global sort order (national dex, forms after base)
@@ -54,8 +56,8 @@ for (const s of SPECIES) {
   const forms = s.forms ?? [];
   const female = forms.find((f) => f[2] === 'g');
   const list: DexEntry[] = [];
-  const mk = (e: Omit<DexEntry, 'id' | 'speciesName' | 'gen' | 'species' | 'order'>) =>
-    list.push({ ...e, id: s.id, speciesName: s.name, gen: s.gen, species: s, order: s.id * 1000 + list.length });
+  const mk = (e: Omit<DexEntry, 'id' | 'speciesName' | 'gen' | 'species' | 'order' | 'debutGen'> & { debutGen?: number }) =>
+    list.push({ debutGen: s.gen, ...e, id: s.id, speciesName: s.name, gen: s.gen, species: s, order: s.id * 1000 + list.length });
   if (female) {
     // Species with visible gender differences: the female is the main entry, the male is listed as a form.
     mk({ key: female[0], name: `${s.name} ♀`, gender: '♀' });
@@ -63,7 +65,7 @@ for (const s of SPECIES) {
   } else {
     mk({ key: s.key, name: s.name });
   }
-  for (const [key, rawLabel, kind, games, own] of forms) {
+  for (const [key, rawLabel, kind, games, own, debut] of forms) {
     if (kind === 'g') continue;
     const form = rawLabel.replace(/ Sweet$/, '');
     let name: string;
@@ -73,7 +75,7 @@ for (const s of SPECIES) {
     } else {
       name = `${s.name} (${form})`;
     }
-    mk({ key, name, form, formKind: kind, games: games ? games.split(' ') : [], ownEncounters: !!own });
+    mk({ key, name, form, formKind: kind, games: games ? games.split(' ') : [], ownEncounters: !!own, debutGen: debut || s.gen });
   }
   FORMS_OF.set(s.id, list);
   ENTRIES.push(...list);
