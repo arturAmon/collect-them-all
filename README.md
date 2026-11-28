@@ -2,6 +2,8 @@
 
 A Pokémon box organiser that simulates Pokémon HOME and also works for individual games.
 
+**Live site: https://arturamon.github.io/collect-them-all/**
+
 ## Features
 
 - **Boxes** with 30 slots each (6 × 5). Drop a Pokémon in the middle of another to swap them, or on the left/right edge of a slot to insert it there and shift the following Pokémon along. Drop on a box in the sidebar, or hover over it or the ‹ › arrows, to move a Pokémon to another box. Drop on the bin to remove it.
