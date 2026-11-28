@@ -18,6 +18,8 @@ interface RawSpecies {
   baby?: number;
   gmax?: number;
   evo?: [string, string[]];
+  /** Evolution methods that lead to a specific form, keyed by the form's sprite slug */
+  formEvo?: Record<string, string[]>;
   /** [sprite slug, label, kind, Switch games it exists in (space separated), 1 if it has its own encounter data] */
   forms?: [string, string, FormKind, string?, number?][];
 }

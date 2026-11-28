@@ -58,7 +58,11 @@ export function InfoModal({ pos, onClose }: { pos: Pos; onClose: () => void }) {
   });
   const availableGames = blocked ? [] : games.filter((x) => x.available);
   const unavailable = games.filter((x) => !x.available);
-  const evo = isForm && e.formKind === 'r' ? regionalEvo(e) : s.evo ? { from: s.evo[0], methods: s.evo[1] } : null;
+  // Prefer the method that produces exactly this form (e.g. one Alcremie flavour, one Lycanroc form)
+  const formMethods = s.formEvo?.[e.key];
+  const evoBase = isForm && e.formKind === 'r' ? regionalEvo(e) : s.evo ? { from: s.evo[0], methods: s.evo[1] } : null;
+  const evo = evoBase && formMethods ? { ...evoBase, methods: formMethods } : evoBase;
+  const evoMethodKnown = !isForm || !!formMethods || e.formKind !== 'r';
   const emptyCardText = (g: GameDef) =>
     isForm
       ? g.encKeys && e.ownEncounters && enc
@@ -143,7 +147,7 @@ export function InfoModal({ pos, onClose }: { pos: Pos; onClose: () => void }) {
             <div className="callout">
               <strong>Evolution:</strong> evolves from <strong>{evo.from}</strong>
               {evo.methods.length > 0 && <> — {evo.methods.join(' · or · ')}</>}
-              {isForm && <div className="muted small">The evolution method can differ from the regular form's.</div>}
+              {!evoMethodKnown && <div className="muted small">The evolution method can differ from the regular form's.</div>}
               {evo.methods.some((m) => m.startsWith('Trade')) && <div className="muted small">In Legends: Arceus, trade evolutions use a Linking Cord instead.</div>}
             </div>
           )}

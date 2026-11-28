@@ -89,6 +89,26 @@ const enName = Object.fromEntries(species.map((s) => [s.name, s.names.find((n) =
 
 const SWITCH_VG = ['legends-za', 'mega-dimension', 'scarlet-violet', 'the-teal-mask', 'the-indigo-disk', 'legends-arceus', 'brilliant-diamond-shining-pearl', 'sword-shield', 'the-isle-of-armor', 'the-crown-tundra', 'lets-go-pikachu-lets-go-eevee'];
 
+const TIME = { day: 'during the day', night: 'at night', dusk: 'at dusk (7–8 pm)' };
+
+/** Spin evolutions (Milcery): direction and duration come from the condition expression. */
+function describeSpin(d) {
+  const ex = d.condition_expression?.expression ?? '';
+  const dir = /SPIN_DIR 0 ==/.test(ex) ? ' clockwise' : /SPIN_DIR 1 ==/.test(ex) ? ' counter-clockwise' : '';
+  const secs = ex.match(/SPIN_SEC (\d+) (<|>=)/);
+  const dur = secs ? (secs[2] === '<' ? ` for less than ${secs[1]} seconds` : ` for ${secs[1]} seconds or more`) : '';
+  return `Spin${dir}${dur}`;
+}
+
+/** Random outcomes encoded as encryption-constant / personality checks. */
+function describeChance(ex) {
+  if (!ex || /SPIN_/.test(ex)) return '';
+  if (/100 % 0 ==/.test(ex)) return '(rare: 1 in 100 chance)';
+  if (/100 % 0 !=/.test(ex)) return '(99 in 100 chance)';
+  if (/(PID|EC) .*%/.test(ex)) return '(random, decided by the Pokémon itself)';
+  return '';
+}
+
 function describeEvo(d) {
   const parts = [];
   const t = d.trigger?.name;
@@ -97,7 +117,7 @@ function describeEvo(d) {
   else if (t === 'use-item') parts.push(`Use ${item}`);
   else if (t === 'trade') parts.push('Trade');
   else if (t === 'shed') parts.push('Level 20 with an empty party slot and a Poké Ball');
-  else if (t === 'spin') parts.push('Spin around holding a Sweet');
+  else if (t === 'spin') parts.push(describeSpin(d));
   else if (t === 'tower-of-darkness') parts.push('Train in the Tower of Darkness');
   else if (t === 'tower-of-waters') parts.push('Train in the Tower of Waters');
   else if (t === 'three-critical-hits') parts.push('Land 3 critical hits in one battle');
@@ -105,9 +125,10 @@ function describeEvo(d) {
   else if (t === 'agile-style-move') parts.push('Use an agile style move 20 times');
   else if (t === 'strong-style-move') parts.push('Use a strong style move 20 times');
   else if (t === 'recoil-damage') parts.push('Take 294+ recoil damage');
+  else if (t === 'in-battle-level-up') parts.push(d.min_level ? `Level ${d.min_level}, during a battle` : 'Level up during a battle');
   else if (t === 'gimmighoul-coins') parts.push('Level up with 999 Gimmighoul Coins');
   else if (t) parts.push(title(t));
-  if (d.held_item) parts.push(`holding ${title(d.held_item.name)}`);
+  if (d.held_item) parts.push(t === 'spin' ? `while holding a ${title(d.held_item.name)}` : `holding ${title(d.held_item.name)}`);
   if (d.trade_species) parts.push(`for ${enName[d.trade_species.name] ?? title(d.trade_species.name)}`);
   if (d.min_happiness) parts.push('with high friendship');
   if (d.min_affection) parts.push('with high affection');
@@ -117,7 +138,9 @@ function describeEvo(d) {
   if (d.used_move) parts.push(`after using ${title(d.used_move.name)}`);
   if (d.min_move_count) parts.push(`${d.min_move_count} times`);
   if (d.min_steps) parts.push(`after ${d.min_steps} steps`);
-  if (d.time_of_day) parts.push(`at ${d.time_of_day}`);
+  if (d.time_of_day) parts.push(TIME[d.time_of_day] ?? `at ${d.time_of_day}`);
+  const chance = describeChance(d.condition_expression?.expression);
+  if (chance) parts.push(chance);
   if (d.gender === 1) parts.push('(female)');
   if (d.gender === 2) parts.push('(male)');
   if (d.location) parts.push(`at ${title(d.location.name)}`);
@@ -132,18 +155,17 @@ function describeEvo(d) {
   return parts.join(' ');
 }
 
-const evoFrom = {}; // species name -> {from, methods[]}
+const evoFrom = {}; // species name -> {from, details[]}
 function walk(node) {
   for (const next of node.evolves_to) {
     const details = next.evolution_details ?? [];
-    // Prefer Switch-era details, fall back to everything (deduped)
+    // Prefer Switch-era details, fall back to everything
     const sw = details.filter((d) => SWITCH_VG.includes(d.version_group?.name));
-    const use = sw.length ? sw : details;
-    const methods = [...new Set(use.map(describeEvo).filter(Boolean))];
-    evoFrom[next.species.name] = { from: node.species.name, methods };
+    evoFrom[next.species.name] = { from: node.species.name, details: sw.length ? sw : details };
     walk(next);
   }
 }
+const uniq = (list) => [...new Set(list.filter(Boolean))];
 chains.filter(Boolean).forEach((c) => walk(c.chain));
 
 // ---------- Sprite checks (cached) ----------
@@ -228,6 +250,7 @@ function gamesOf(poke) {
 console.log('Fetching varieties and forms…');
 const formsBySpecies = new Map();
 const formVarietyIds = new Map(); // form slug -> PokeAPI pokemon id (only for forms that are their own variety)
+const slugByApiForm = new Map(); // PokeAPI pokemon-form name -> sprite slug
 await pool(species, 8, async (s) => {
   const display = enName[s.name];
   const baseSlug = slugify(display);
@@ -245,7 +268,7 @@ await pool(species, 8, async (s) => {
     const games = gamesOf(poke);
     for (let i = 0; i < poke.forms.length; i++) {
       const fname = poke.forms[i].name;
-      if (v.is_default && i === 0) continue; // the base form
+      if (v.is_default && i === 0) { slugByApiForm.set(fname, baseSlug); continue; } // the base form
       if (EXCLUDE.some((re) => re.test(fname))) continue;
       const form = await get(`pokemon-form/${fname}`);
       if (form?.is_battle_only || form?.is_mega) continue;
@@ -258,6 +281,7 @@ await pool(species, 8, async (s) => {
       seen.add(found);
       out.push([found, label, region ? 'r' : /female/i.test(fname) ? 'g' : 'f', games]);
       if (!v.is_default && i === 0) formVarietyIds.set(found, poke.id);
+      slugByApiForm.set(fname, found);
     }
   }
   if (out.length) formsBySpecies.set(s.name, out);
@@ -343,7 +367,18 @@ for (const s of species) {
   if (s.is_legendary) entry.legendary = 1;
   if (s.is_mythical) entry.mythical = 1;
   if (s.is_baby) entry.baby = 1;
-  if (evo) entry.evo = [enName[evo.from], evo.methods];
+  if (evo) {
+    const base = [];
+    const perForm = {};
+    for (const d of evo.details) {
+      const target = d.evolved_pokemon_form ? slugByApiForm.get(d.evolved_pokemon_form.name) : null;
+      const text = describeEvo(d);
+      if (target && target !== slug) (perForm[target] ??= []).push(text);
+      else base.push(text);
+    }
+    entry.evo = [enName[evo.from], uniq(base)];
+    if (Object.keys(perForm).length) entry.formEvo = Object.fromEntries(Object.entries(perForm).map(([k, v]) => [k, uniq(v)]));
+  }
   if (s.varieties.some((v) => v.pokemon.name.includes('-gmax'))) entry.gmax = 1;
   const forms = formsBySpecies.get(s.name);
   if (forms?.length) entry.forms = forms.map((f) => (formVarietyIds.has(f[0]) ? [...f, 1] : f));
