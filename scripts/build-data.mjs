@@ -199,6 +199,7 @@ const OVERRIDE = {
   'unown-exclamation': 'unown-em',
   'unown-question': 'unown-qm',
   'maushold-family-of-three': 'maushold-family3',
+  'sinistcha-masterpiece': 'sinistcha-artisan', // Pokémon Database names Masterpiece Sinistcha 'artisan'
 };
 const SKIP_FIRST_FORM_LABEL = /^(standard|normal|ordinary)$/i;
 
@@ -249,6 +250,7 @@ function gamesOf(poke) {
 
 console.log('Fetching varieties and forms…');
 const formsBySpecies = new Map();
+const droppedForms = []; // forms with no HOME sprite on Pokémon Database
 const formVarietyIds = new Map(); // form slug -> PokeAPI pokemon id (only for forms that are their own variety)
 const slugByApiForm = new Map(); // PokeAPI pokemon-form name -> sprite slug
 await pool(species, 8, async (s) => {
@@ -275,7 +277,11 @@ await pool(species, 8, async (s) => {
       const { slugs, region, rest } = candidates(fname, s.name, baseSlug);
       let found = null;
       for (const slug of slugs) if (!seen.has(slug) && (await checkSprite(slug))) { found = slug; break; }
-      if (!found) continue;
+      if (!found) {
+        // Female forms already added through the gender-difference check aren't really missing
+        if (!(/-female$/.test(fname) && seen.has(`${baseSlug}-f`))) droppedForms.push(fname);
+        continue;
+      }
       const label = formLabel(form, display, region, rest);
       if (SKIP_FIRST_FORM_LABEL.test(label)) continue;
       seen.add(found);
@@ -287,6 +293,7 @@ await pool(species, 8, async (s) => {
   if (out.length) formsBySpecies.set(s.name, out);
 });
 await saveStatus();
+if (droppedForms.length) console.log('Forms skipped (no HOME sprite found):', droppedForms.sort().join(', '));
 
 // ---------- Encounters (Let's Go + Sword/Shield in PokeAPI) ----------
 const ENC_GAMES = {
