@@ -12,7 +12,7 @@ import { DexEntry, FORMS_OF, FormKind, SPECIES } from '../data/dex';
 const REGION_ORDER = ['Alolan', 'Galarian', 'Hisuian', 'Paldean'];
 
 /** Evolutions that only come from a regional form: species key -> [parent key, region]. */
-const REGIONAL_EVOS: Record<string, [string, string]> = {
+export const REGIONAL_EVOS: Record<string, [string, string]> = {
   perrserker: ['meowth', 'Galarian'],
   sirfetchd: ['farfetchd', 'Galarian'],
   'mr-rime': ['mr-mime', 'Galarian'],

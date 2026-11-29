@@ -72,7 +72,15 @@ export type Action =
   | { type: 'appendBoxes'; boxes: Box[] }
   | { type: 'renameCollection'; name: string }
   | { type: 'deleteCollection'; id: string }
-  | { type: 'importState'; state: AppState; mode: 'replace' | 'merge' };
+  | { type: 'importState'; state: AppState; mode: 'replace' | 'merge' }
+  /**
+   * Move several Pokémon (in the given order) so they land together. With `anchorUid` they are
+   * inserted just before that Pokémon; otherwise they go from slot `index` onwards.
+   */
+  | { type: 'moveMany'; uids: string[]; anchorUid?: string; index: number }
+  | { type: 'moveManyToBox'; uids: string[]; box: number }
+  | { type: 'removeMany'; uids: string[] }
+  | { type: 'updateMany'; uids: string[]; patch: Partial<Omit<Mon, 'uid'>> };
 
 const mk = (m: Omit<Mon, 'uid'>): Mon => ({ ...m, uid: uid() });
 
@@ -94,6 +102,42 @@ const clampBox = (c: Collection) => {
 
 export const lin = (p: Pos) => p.box * BOX_SIZE + p.slot;
 export const fromLin = (i: number): Pos => ({ box: Math.floor(i / BOX_SIZE), slot: i % BOX_SIZE });
+
+const getAt = (c: Collection, i: number) => c.boxes[Math.floor(i / BOX_SIZE)].slots[i % BOX_SIZE];
+const putAt = (c: Collection, i: number, m: Mon | null) => (c.boxes[Math.floor(i / BOX_SIZE)].slots[i % BOX_SIZE] = m);
+function findUid(c: Collection, id: string): number {
+  for (let b = 0; b < c.boxes.length; b++) {
+    const s = c.boxes[b].slots.findIndex((m) => m?.uid === id);
+    if (s >= 0) return b * BOX_SIZE + s;
+  }
+  return -1;
+}
+
+/**
+ * Moves the Pokémon at linear index `f` so it sits just before index `t`, shifting the Pokémon in
+ * between toward the nearest gap. Returns the index it landed on.
+ */
+function moveInsertCore(c: Collection, f: number, t: number): number {
+  if (t === f || t === f + 1) return f; // dropped right next to itself
+  const total = c.boxes.length * BOX_SIZE;
+  const mon = getAt(c, f);
+  putAt(c, f, null);
+  if (t < f) {
+    // Moving backwards: shift the following Pokémon forward until the first gap (at worst the old spot).
+    let e = t;
+    while (e < total && getAt(c, e)) e++;
+    for (let i = e; i > t; i--) putAt(c, i, getAt(c, i - 1));
+    putAt(c, t, mon);
+    return t;
+  }
+  // Moving forwards: land just before `t`, pulling the Pokémon in between back into the gap.
+  const dest = Math.min(t, total) - 1;
+  let e = dest;
+  while (e > 0 && getAt(c, e)) e--;
+  for (let i = e; i < dest; i++) putAt(c, i, getAt(c, i + 1));
+  putAt(c, dest, mon);
+  return dest;
+}
 
 function insertShift(c: Collection, at: Pos, mon: Mon) {
   // Shift subsequent mons forward until an empty slot absorbs the shift.
@@ -141,28 +185,51 @@ export function reducer(state: AppState, action: Action): AppState {
       });
     case 'moveInsert':
       return withActive(state, (c) => {
-        const f = lin(action.from);
-        const t = lin(action.before);
-        if (t === f || t === f + 1) return; // dropped right next to itself
-        const total = c.boxes.length * BOX_SIZE;
-        const get = (i: number) => c.boxes[Math.floor(i / BOX_SIZE)].slots[i % BOX_SIZE];
-        const put = (i: number, m: Mon | null) => (c.boxes[Math.floor(i / BOX_SIZE)].slots[i % BOX_SIZE] = m);
-        const mon = get(f);
-        put(f, null);
-        if (t < f) {
-          // Moving backwards: shift the following Pokémon forward until the first gap (at worst the old spot).
-          let e = t;
-          while (e < total && get(e)) e++;
-          for (let i = e; i > t; i--) put(i, get(i - 1));
-          put(t, mon);
-        } else {
-          // Moving forwards: land just before `t`, pulling the Pokémon in between back into the gap.
-          const dest = Math.min(t, total) - 1;
-          let e = dest;
-          while (e > 0 && get(e)) e--;
-          for (let i = e; i < dest; i++) put(i, get(i + 1));
-          put(dest, mon);
+        moveInsertCore(c, lin(action.from), lin(action.before));
+      });
+    case 'moveMany':
+      return withActive(state, (c) => {
+        let index = action.index;
+        for (const id of action.uids) {
+          if (id === action.anchorUid) continue;
+          const f = findUid(c, id);
+          if (f < 0) continue;
+          const anchor = action.anchorUid ? findUid(c, action.anchorUid) : -1;
+          const t = anchor >= 0 ? anchor : index;
+          while (t >= c.boxes.length * BOX_SIZE) c.boxes.push(newBox(`Box ${c.boxes.length + 1}`));
+          let landed: number;
+          if (anchor < 0 && !getAt(c, t)) {
+            // Empty target: drop it straight in
+            putAt(c, t, getAt(c, f));
+            putAt(c, f, null);
+            landed = t;
+          } else {
+            landed = moveInsertCore(c, f, t);
+          }
+          index = landed + 1;
         }
+      });
+    case 'moveManyToBox':
+      return withActive(state, (c) => {
+        const target = c.boxes[action.box];
+        for (const id of action.uids) {
+          const f = findUid(c, id);
+          if (f < 0 || Math.floor(f / BOX_SIZE) === action.box) continue;
+          const slot = target.slots.indexOf(null);
+          if (slot < 0) break;
+          target.slots[slot] = getAt(c, f);
+          putAt(c, f, null);
+        }
+      });
+    case 'removeMany':
+      return withActive(state, (c) => {
+        const ids = new Set(action.uids);
+        c.boxes.forEach((b) => (b.slots = b.slots.map((m) => (m && ids.has(m.uid) ? null : m))));
+      });
+    case 'updateMany':
+      return withActive(state, (c) => {
+        const ids = new Set(action.uids);
+        c.boxes.forEach((b) => (b.slots = b.slots.map((m) => (m && ids.has(m.uid) ? { ...m, ...action.patch } : m))));
       });
     case 'addToFirstEmpty':
       return withActive(state, (c) => {

@@ -1,6 +1,26 @@
 import { ALL_DEXES, BY_KEY, DexEntry, DexId, ENTRIES, FormKind, GAMES, SPECIES, canGmax } from '../data/dex';
 import { BOX_SIZE, Box, Mon, newBox, uid } from './store';
-import { speciesDexFamilies } from './speciesOrder';
+import { REGIONAL_EVOS, speciesDexFamilies } from './speciesOrder';
+
+/**
+ * Moves each regional-only evolution (Perrserker, Obstagoon, Clodsire…) to sit right after its
+ * regional pre-evolution (Galarian Meowth, Galarian Linoone, Paldean Wooper…), when that form is included.
+ */
+function keepRegionalLinesTogether(entries: DexEntry[]): DexEntry[] {
+  let out = [...entries];
+  for (const [childKey, [parentKey, region]] of Object.entries(REGIONAL_EVOS)) {
+    const child = BY_KEY.get(childKey);
+    const parent = BY_KEY.get(parentKey);
+    if (!child || !parent) continue;
+    const moving = out.filter((e) => e.id === child.id);
+    if (!moving.length) continue;
+    const rest = out.filter((e) => e.id !== child.id);
+    const at = rest.findIndex((e) => e.id === parent.id && e.formKind === 'r' && !!e.form?.startsWith(region));
+    if (at < 0) continue; // regional form not included: leave the evolution where it is
+    out = [...rest.slice(0, at + 1), ...moving, ...rest.slice(at + 1)];
+  }
+  return out;
+}
 
 export type PresetLayout = 'national' | 'generations' | 'games' | 'regional' | 'gmax' | 'species' | 'appearance';
 
@@ -34,8 +54,8 @@ function sections(o: PresetOptions): Section[] {
   if (o.layout === 'appearance') {
     // Each species and form in the generation it debuted in, then by National Dex number
     // (Meowth in Gen 1, Alolan Meowth in Gen 7, Galarian Meowth in Gen 8).
-    const sorted = ENTRIES.filter((e) => !e.formKind || o.forms.includes(e.formKind)).sort(
-      (a, b) => a.debutGen - b.debutGen || a.id - b.id || a.order - b.order
+    const sorted = keepRegionalLinesTogether(
+      ENTRIES.filter((e) => !e.formKind || o.forms.includes(e.formKind)).sort((a, b) => a.debutGen - b.debutGen || a.id - b.id || a.order - b.order)
     );
     if (!o.sectionBreaks) return [{ label: '', entries: sorted }];
     return Array.from({ length: 9 }, (_, i) => ({ label: `Gen ${i + 1}`, entries: sorted.filter((e) => e.debutGen === i + 1) }));

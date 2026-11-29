@@ -15,10 +15,11 @@ interface SlotProps {
   pos: Pos;
   highlighted: boolean;
   insertSide: InsertSide | null;
-  onOpen: (pos: Pos) => void;
+  selected: boolean;
+  onOpen: (pos: Pos, e?: React.MouseEvent) => void;
 }
 
-function Slot({ mon, pos, highlighted, insertSide, onOpen }: SlotProps) {
+function Slot({ mon, pos, highlighted, insertSide, selected, onOpen }: SlotProps) {
   const id = `${pos.box}:${pos.slot}`;
   const { setNodeRef: dropRef, isOver } = useDroppable({ id: `slot:${id}`, data: { kind: 'slot', pos } });
   const { setNodeRef: dragRef, listeners, attributes, isDragging } = useDraggable({
@@ -39,14 +40,15 @@ function Slot({ mon, pos, highlighted, insertSide, onOpen }: SlotProps) {
         isDragging ? 'dragging' : '',
         highlighted ? 'highlight' : '',
         insertSide ? `insert-${insertSide}` : '',
+        selected ? 'selected' : '',
       ].join(' ')}
     >
       <button
         ref={dragRef}
         className="slot-btn"
         {...listeners}
-        {...attributes}
-        onClick={() => onOpen(pos)}
+        {...(mon ? attributes : {})}
+        onClick={(e) => onOpen(pos, e)}
         title={entry ? `${entry.name} · #${padDex(entry.id)}${mon?.gmax ? ' · Gigantamax' : ''}${mon?.obtained ? ' · obtained' : ' · not obtained'}` : 'Empty slot — click to add'}
         aria-label={entry ? entry.name : 'Empty slot'}
       >
@@ -70,7 +72,13 @@ function NavDrop({ dir, onClick, disabled }: { dir: -1 | 1; onClick: () => void;
   );
 }
 
-export function BoxView({ highlight, hint, onOpen, markMode }: { highlight: Pos | null; hint: DropHint | null; onOpen: (p: Pos) => void; markMode: boolean }) {
+export function BoxView({ highlight, hint, onOpen, markMode, selected }: {
+  highlight: Pos | null;
+  hint: DropHint | null;
+  onOpen: (p: Pos, e?: React.MouseEvent) => void;
+  markMode: boolean;
+  selected: Set<string>;
+}) {
   const { collection, dispatch } = useStore();
   const bi = collection.activeBox;
   const box = collection.boxes[bi];
@@ -154,6 +162,7 @@ export function BoxView({ highlight, hint, onOpen, markMode }: { highlight: Pos 
             pos={{ box: bi, slot: s }}
             highlighted={!!highlight && highlight.box === bi && highlight.slot === s}
             insertSide={hint && hint.pos.box === bi && hint.pos.slot === s ? hint.side : null}
+            selected={!!mon && selected.has(mon.uid)}
             onOpen={onOpen}
           />
         ))}

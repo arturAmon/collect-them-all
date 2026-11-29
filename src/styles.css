@@ -319,20 +319,26 @@ select.input { padding-right: 6px; }
 
 .trash {
   position: fixed;
-  left: 50%;
+  /* Centred without transforms: the drag library measures drop targets ignoring CSS transforms */
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: max-content;
   bottom: 18px;
-  transform: translate(-50%, 140%);
+  opacity: 0;
+  pointer-events: none;
   background: var(--panel);
   border: 2px dashed var(--accent);
   color: var(--accent-2);
   padding: 14px 28px;
   border-radius: 14px;
   font-weight: 600;
-  transition: transform 0.2s, background 0.15s;
+  /* Fades in place rather than sliding: drop targets are measured when a drag starts */
+  transition: opacity 0.15s, background 0.15s;
   z-index: 30;
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
 }
-.trash.visible { transform: translate(-50%, 0); }
+.trash.visible { opacity: 1; pointer-events: auto; }
 .trash.over { background: rgba(239, 74, 91, 0.25); color: #fff; }
 
 /* ---------- Side panel ---------- */
@@ -629,3 +635,64 @@ select.input { padding-right: 6px; }
   gap: 4px;
 }
 .callout.blocked strong { color: var(--accent-2); }
+
+/* ---------- Multi-select ---------- */
+:root { --select: #5aa9ff; }
+.box-grid { user-select: none; }
+.slot.selected .slot-btn {
+  border-color: var(--select);
+  background: rgba(90, 169, 255, 0.14);
+  box-shadow: 0 0 0 2px var(--select), 0 0 14px rgba(90, 169, 255, 0.35);
+}
+.slot.selected .sprite { opacity: 1 !important; }
+.btn.selecting { background: rgba(90, 169, 255, 0.15); border-color: var(--select); color: #a9d0ff; }
+.banner.select { background: rgba(90, 169, 255, 0.1); border-color: rgba(90, 169, 255, 0.35); }
+.selection-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  background: var(--panel);
+  border: 1px solid var(--select);
+  border-radius: 14px;
+  padding: 10px 14px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+  z-index: 25;
+  max-width: calc(100vw - 32px);
+  animation: pop 0.18s ease-out;
+}
+.selection-bar strong { color: #a9d0ff; }
+.drag-ghost { position: relative; }
+.drag-ghost.group::before,
+.drag-ghost.group::after {
+  content: '';
+  position: absolute;
+  inset: 10px;
+  border-radius: 14px;
+  background: var(--raised-2);
+  border: 1px solid var(--select);
+  z-index: -1;
+}
+.drag-ghost.group::before { transform: translate(8px, 8px) rotate(4deg); }
+.drag-ghost.group::after { transform: translate(4px, 4px) rotate(2deg); }
+.drag-count {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 12px;
+  background: var(--select);
+  color: #04121f;
+  font-weight: 800;
+  font-size: 13px;
+  display: grid;
+  place-items: center;
+}
+.toast.raised { bottom: 84px; }
