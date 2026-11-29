@@ -12,6 +12,7 @@ import {
   defaultGroup,
   groupDetails,
   groupEntries,
+  isRegionalCategory,
   resolveGroups,
   sourceOptions,
   sourceTitle,
@@ -154,18 +155,22 @@ export function BoxBuilder({ onClose, notify }: { onClose: () => void; notify: (
               <div className="field">
                 Forms
                 <div className="check-row">
-                  <label className="check"><input type="checkbox" checked={draft.regional} onChange={(e) => setDraft({ ...draft, regional: e.target.checked })} /> Regional forms</label>
+                  {!isRegionalCategory(draft.source) && (
+                    <label className="check"><input type="checkbox" checked={draft.regional} onChange={(e) => setDraft({ ...draft, regional: e.target.checked })} /> Regional forms</label>
+                  )}
                   <label className="check"><input type="checkbox" checked={draft.otherForms} onChange={(e) => setDraft({ ...draft, otherForms: e.target.checked })} /> Other forms (Unown, Vivillon, Alcremie…)</label>
                 </div>
               </div>
-              <div className="field">
-                Pokémon whose genders look different
-                <div className="segmented" role="radiogroup">
-                  {GENDER_OPTIONS.map(([v, label]) => (
-                    <button key={v} role="radio" aria-checked={draft.gender === v} className={draft.gender === v ? 'active' : ''} onClick={() => setDraft({ ...draft, gender: v })}>{label}</button>
-                  ))}
+              {!isRegionalCategory(draft.source) && (
+                <div className="field">
+                  Pokémon whose genders look different
+                  <div className="segmented" role="radiogroup">
+                    {GENDER_OPTIONS.map(([v, label]) => (
+                      <button key={v} role="radio" aria-checked={draft.gender === v} className={draft.gender === v ? 'active' : ''} onClick={() => setDraft({ ...draft, gender: v })}>{label}</button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
               <label className="field">
                 Order
                 <select className="input" value={draft.order} onChange={(e) => setDraft({ ...draft, order: e.target.value as Order })}>

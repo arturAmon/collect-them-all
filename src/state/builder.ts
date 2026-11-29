@@ -7,7 +7,11 @@ import { BOX_COLS, BOX_SIZE, Box, Mon, newBox, uid } from './store';
  * game, legendaries…) with its own filters and style, and the list is laid out into boxes in order.
  */
 
-export type Category = 'legendary' | 'mythical' | 'paradox' | 'baby' | 'gmax';
+export type Category = 'legendary' | 'mythical' | 'paradox' | 'baby' | 'gmax' | 'regional' | 'alolan' | 'galarian' | 'hisuian' | 'paldean';
+
+/** Categories that are themselves regional forms (so the "Regional forms" option doesn't apply). */
+const REGIONAL_CATS: Partial<Record<Category, string>> = { regional: '', alolan: 'Alolan', galarian: 'Galarian', hisuian: 'Hisuian', paldean: 'Paldean' };
+export const isRegionalCategory = (s: Source) => s.kind === 'category' && s.cat in REGIONAL_CATS;
 export type Source =
   | { kind: 'all' }
   | { kind: 'gen'; gen: number }
@@ -41,6 +45,11 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   paradox: 'Paradox',
   baby: 'Baby',
   gmax: 'Can Gigantamax',
+  regional: 'Regional forms (all)',
+  alolan: 'Alolan forms',
+  galarian: 'Galarian forms',
+  hisuian: 'Hisuian forms',
+  paldean: 'Paldean forms',
 };
 
 export const GAP_LABEL: Record<Gap, string> = {
@@ -106,16 +115,16 @@ export function groupBoxName(g: Group): string {
     : s.kind === 'dex' ? (() => { const d = ALL_DEXES.find((x) => x.id === s.dex); return d ? (d.game.dexes.length > 1 ? `${d.game.short} ${d.name}` : d.game.short) : s.dex; })()
     : s.kind === 'debut' ? `Gen ${s.gen}`
     : s.kind === 'all' ? 'Dex'
-    : sourceTitle(s);
+    : sourceTitle(s).replace(' (all)', '');
   return g.shiny ? `✦ ${base}` : base;
 }
 
 export function groupDetails(g: Group): string[] {
   if (g.source.kind === 'empty') return [];
   const out: string[] = [];
-  out.push(g.regional ? 'regional forms' : 'no regional forms');
+  if (!isRegionalCategory(g.source)) out.push(g.regional ? 'regional forms' : 'no regional forms');
   if (g.otherForms) out.push('all other forms');
-  out.push(g.gender === 'both' ? '♀ and ♂' : g.gender === 'female' ? '♀ only' : '♂ only');
+  if (!isRegionalCategory(g.source)) out.push(g.gender === 'both' ? '♀ and ♂' : g.gender === 'female' ? '♀ only' : '♂ only');
   out.push(ORDER_SHORT[g.order]);
   if (g.shiny) out.push('shiny');
   if (g.gmax) out.push('G-Max');
@@ -148,6 +157,7 @@ function inSource(e: DexEntry, s: Source): boolean {
       if (s.cat === 'mythical') return !!sp.mythical;
       if (s.cat === 'baby') return !!sp.baby;
       if (s.cat === 'paradox') return sp.key in PARADOX;
+      if (s.cat in REGIONAL_CATS) return e.formKind === 'r' && !!e.form?.startsWith(REGIONAL_CATS[s.cat]!);
       return canGmax(e.key);
     case 'empty':
       return false;
@@ -158,7 +168,7 @@ function inSource(e: DexEntry, s: Source): boolean {
 const formInGame = (e: DexEntry, game: string) => !e.form || e.formKind === 'g' || !!e.games?.includes(game);
 
 function passesFilters(e: DexEntry, g: Group): boolean {
-  if (e.formKind === 'r' && !g.regional) return false;
+  if (e.formKind === 'r' && !g.regional && !isRegionalCategory(g.source)) return false;
   if (e.formKind === 'f' && !g.otherForms) return false;
   if (g.gender === 'female' && e.gender === '♂') return false;
   if (g.gender === 'male' && e.gender === '♀') return false;
