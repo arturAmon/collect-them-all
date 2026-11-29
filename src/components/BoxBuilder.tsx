@@ -18,6 +18,7 @@ import {
   sourceTitle,
 } from '../state/builder';
 import { BOX_SIZE, newCollection, useStore, uid } from '../state/store';
+import { UNDO_HINT } from '../device';
 import { Modal } from './Modal';
 import { Sprite } from './Sprite';
 
@@ -100,7 +101,7 @@ export function BoxBuilder({ onClose, notify }: { onClose: () => void; notify: (
     if (target === 'new') dispatch({ type: 'addCollection', collection: newCollection(name.trim() || defaultName, boxes) });
     else if (target === 'replace') dispatch({ type: 'replaceCollection', collection: newCollection(collection.name, boxes) });
     else dispatch({ type: 'appendBoxes', boxes });
-    notify(`Created ${boxes.length} box${boxes.length === 1 ? '' : 'es'}${total ? ` with ${total} Pokémon` : ''}. Undo with Ctrl+Z.`);
+    notify(`Created ${boxes.length} box${boxes.length === 1 ? '' : 'es'}${total ? ` with ${total} Pokémon` : ''}. ${UNDO_HINT}`);
     onClose();
   };
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BY_KEY, DexEntry, padDex, searchEntries } from '../data/dex';
 import { Collection, Pos, iterMons, posLabel, useStore } from '../state/store';
 import { Sprite } from './Sprite';
+import { isTouch } from '../device';
 
 /** Where a missing entry would go: right after the closest lower dex entry already in the boxes. */
 function suggestSpot(c: Collection, e: DexEntry): { pos: Pos; after?: string } {
@@ -65,7 +66,7 @@ export function SearchBox({ onJump, onInsert }: { onJump: (p: Pos) => void; onIn
       <input
         ref={inputRef}
         className="input search-input"
-        placeholder="Find a Pokémon…  ( / )"
+        placeholder={isTouch ? 'Find a Pokémon…' : 'Find a Pokémon…  ( / )'}
         value={q}
         onFocus={() => setOpen(true)}
         onChange={(e) => {

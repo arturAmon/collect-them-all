@@ -21,6 +21,7 @@ import { ImportExportModal } from './components/ImportExportModal';
 import { InfoModal } from './components/InfoModal';
 import { Modal } from './components/Modal';
 import { BoxBuilder } from './components/BoxBuilder';
+import { UNDO_HINT } from './device';
 import { WhatsNew, shouldShowWhatsNew } from './components/WhatsNew';
 import { SearchBox } from './components/SearchBox';
 import { AddOptions, PickerList, SidePanel } from './components/SidePanel';
@@ -266,7 +267,7 @@ export default function App() {
           const next = collection.boxes[nextPos.box]?.slots[nextPos.slot];
           dispatch({ type: 'moveMany', uids: ids, anchorUid: next && !ids.includes(next.uid) ? next.uid : undefined, index: t + 1 });
         } else dispatch({ type: 'moveMany', uids: ids, anchorUid: occ.uid, index: t });
-        notify(`Moved ${n} Pokémon. Ctrl+Z to undo.`);
+        notify(`Moved ${n} Pokémon. ${UNDO_HINT}`);
       } else if (over.kind === 'box' && over.box !== undefined) {
         const target = collection.boxes[over.box];
         const inBox = new Set(target.slots.filter((m): m is Mon => !!m).map((m) => m.uid));
@@ -279,7 +280,7 @@ export default function App() {
       } else if (over.kind === 'trash') {
         dispatch({ type: 'removeMany', uids: ids });
         clearSelection();
-        notify(`Removed ${n} Pokémon. Ctrl+Z to undo.`);
+        notify(`Removed ${n} Pokémon. ${UNDO_HINT}`);
       }
       return;
     }
@@ -293,7 +294,7 @@ export default function App() {
       else {
         const existing = collection.boxes[over.pos.box].slots[over.pos.slot];
         dispatch({ type: 'place', at: over.pos, mon: { key: src.key, shiny: addOpts.shiny || undefined, obtained: addOpts.obtained } });
-        if (existing) notify(`Replaced ${name(existing.key)} with ${name(src.key)}. Ctrl+Z to undo.`);
+        if (existing) notify(`Replaced ${name(existing.key)} with ${name(src.key)}. ${UNDO_HINT}`);
       }
     } else if (over.kind === 'box' && over.box !== undefined) {
       const target = collection.boxes[over.box];
@@ -304,7 +305,7 @@ export default function App() {
       notify(`Moved ${name(src.kind === 'mon' ? src.mon.key : src.key)} to ${target.name}.`);
     } else if (over.kind === 'trash' && src.kind === 'mon') {
       dispatch({ type: 'remove', at: src.from });
-      notify(`Removed ${name(src.mon.key)}. Ctrl+Z to undo.`);
+      notify(`Removed ${name(src.mon.key)}. ${UNDO_HINT}`);
     }
   };
 
@@ -343,6 +344,7 @@ export default function App() {
                 <div className="progress-bar"><span style={{ width: `${pct}%` }} /></div>
                 <span className="small">{obtained}/{total.length}</span>
               </div>
+              <div className="desktop-actions">
               <button className="icon-btn" onClick={() => dispatch({ type: 'undo' })} disabled={!store.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
               <button className="icon-btn" onClick={() => dispatch({ type: 'redo' })} disabled={!store.canRedo} title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
               <button
@@ -358,12 +360,13 @@ export default function App() {
               <button className="btn" onClick={() => setModal({ type: 'preset' })}>Box setups</button>
               <button className="btn" onClick={() => setModal({ type: 'io' })}>Import / Export</button>
               <button className="icon-btn" onClick={() => setModal({ type: 'help' })} aria-label="Help" title="Help">?</button>
+              </div>
             </div>
           </header>
 
           {saveError && <div className="banner">Couldn't save to your browser's storage. Export a backup so you don't lose changes.</div>}
-          {selectMode && <div className="banner select">Select mode is on. Click Pokémon to select them, Shift+click to select a range, then drag any selected one to move them all. Press S or Esc to stop.</div>}
-          {markMode && <div className="banner info">Mark mode is on. Click Pokémon to toggle whether you've obtained them in HOME. Press M or click “✓ Marking” to stop.</div>}
+          {selectMode && <div className="banner select">Select mode is on. Tap or click Pokémon to select them, then drag any selected one to move them all. Turn off Select to stop.</div>}
+          {markMode && <div className="banner info">Mark mode is on. Tap or click Pokémon to toggle whether you've obtained them in HOME. Turn off Mark to stop.</div>}
 
           <main className="layout">
             <BoxList />
@@ -371,13 +374,22 @@ export default function App() {
             <SidePanel tab={tab} setTab={setTab} opts={addOpts} setOpts={setAddOpts} onAdd={addEntry} onJump={jump} />
           </main>
           <Trash visible={drag?.kind === 'mon'} />
+          <nav className="mobile-nav" aria-label="Actions">
+            <button onClick={() => dispatch({ type: 'undo' })} disabled={!store.canUndo}><span aria-hidden>↶</span>Undo</button>
+            <button onClick={() => dispatch({ type: 'redo' })} disabled={!store.canRedo}><span aria-hidden>↷</span>Redo</button>
+            <button className={selectMode ? 'on select' : ''} aria-pressed={selectMode} onClick={() => { setSelectMode((m) => !m); setMarkMode(false); }}><span aria-hidden>☑</span>Select</button>
+            <button className={markMode ? 'on mark' : ''} aria-pressed={markMode} onClick={() => { setMarkMode((m) => !m); setSelectMode(false); }}><span aria-hidden>✓</span>Mark</button>
+            <button onClick={() => setModal({ type: 'preset' })}><span aria-hidden>▦</span>Setups</button>
+            <button onClick={() => setModal({ type: 'io' })}><span aria-hidden>⇅</span>Backup</button>
+            <button onClick={() => setModal({ type: 'help' })}><span aria-hidden>?</span>Help</button>
+          </nav>
           {selected.size > 0 && !drag && (
             <div className="selection-bar" role="toolbar" aria-label="Selected Pokémon">
               <strong>{selected.size} selected</strong>
               <span className="muted small">Drag any of them to move all</span>
               <button className="btn small" onClick={() => dispatch({ type: 'updateMany', uids: [...selected], patch: { obtained: true } })}>Mark obtained</button>
               <button className="btn small" onClick={() => dispatch({ type: 'updateMany', uids: [...selected], patch: { obtained: false } })}>Mark not obtained</button>
-              <button className="btn small danger" onClick={() => { const n = selected.size; dispatch({ type: 'removeMany', uids: [...selected] }); clearSelection(); notify(`Removed ${n} Pokémon. Ctrl+Z to undo.`); }}>Remove</button>
+              <button className="btn small danger" onClick={() => { const n = selected.size; dispatch({ type: 'removeMany', uids: [...selected] }); clearSelection(); notify(`Removed ${n} Pokémon. ${UNDO_HINT}`); }}>Remove</button>
               <button className="btn small" onClick={clearSelection} title="Esc">Clear</button>
             </div>
           )}
@@ -416,6 +428,7 @@ export default function App() {
       {modal?.type === 'help' && (
         <Modal title="How it works" onClose={() => setModal(null)}>
           <ul className="help-list">
+            <li>On a phone or tablet, <strong>press and hold</strong> a Pokémon for a moment to start dragging it.</li>
             <li><strong>Drag and drop</strong> Pokémon onto another to swap them, or onto the left/right edge of a slot to insert it there. The Pokémon after it shift along to fill the space. Drop on a box in the left list (or hover over it) to move them to another box. Drop on the bin to remove.</li>
             <li><strong>Move several at once:</strong> Ctrl/⌘+click Pokémon to select them (Shift+click selects a range, Ctrl+A the whole box, or turn on <strong>Select</strong> mode), then drag any selected one. They move together and stay in order. Esc clears the selection.</li>
             <li><strong>Click a Pokémon</strong> to see how to get it on Switch, mark it obtained, make it shiny or remove it.</li>

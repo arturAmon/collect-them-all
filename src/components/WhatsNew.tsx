@@ -1,7 +1,7 @@
 import { Modal } from './Modal';
 
 /** Bump this (and add a release below) whenever there's something new to announce. */
-export const APP_VERSION = '2026-11-29';
+export const APP_VERSION = '2026-11-29.2';
 const SEEN_KEY = 'collect-them-all:seen-version';
 const STATE_KEY = 'collect-them-all:v1';
 
@@ -12,6 +12,15 @@ interface Release {
 }
 
 export const RELEASES: Release[] = [
+  {
+    version: '2026-11-29.2',
+    title: 'Much better on phones',
+    items: [
+      ['Bottom toolbar', 'Undo, Select, Mark, Setups, Backup and Help are now in a toolbar at the bottom of the screen, within easy reach of your thumb.'],
+      ['Full-screen windows', 'Pokémon details, Box setup, Help and Backup open full screen on phones, so nothing is cut off any more.'],
+      ['Swipeable box strip', 'Your boxes sit in a strip above the current box that follows along as you change boxes. Press and hold a Pokémon to drag it.'],
+    ],
+  },
   {
     version: '2026-11-29',
     title: 'New box setup, multi-select and more',
@@ -58,7 +67,7 @@ export function WhatsNew({ onClose }: { onClose: () => void }) {
     <Modal title="✨ What's new" onClose={close} className="whats-new">
       {RELEASES.map((r) => (
         <section key={r.version} className="release">
-          <div className="muted small">{r.version}</div>
+          <div className="muted small">{r.version.split('.')[0]}</div>
           <h3 className="release-title">{r.title}</h3>
           <ul className="release-list">
             {r.items.map(([title, text]) => (

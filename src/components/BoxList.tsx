@@ -13,7 +13,16 @@ function BoxTab({ box, index, active }: { box: Box; index: number; active: boole
   const complete = filled.length > 0 && got === filled.length;
 
   useEffect(() => {
-    if (active) ref.current?.scrollIntoView({ block: 'nearest' });
+    const el = ref.current;
+    if (!active || !el) return;
+    const strip = el.parentElement;
+    if (strip && strip.scrollWidth > strip.clientWidth) {
+      // Horizontal strip (phones): scroll just the strip
+      strip.scrollTo({ left: el.offsetLeft - strip.clientWidth / 2 + el.clientWidth / 2, behavior: 'smooth' });
+    } else if (strip) {
+      const top = el.offsetTop; // the strip is position: relative, so offsets are measured from it
+      if (top < strip.scrollTop || top + el.clientHeight > strip.scrollTop + strip.clientHeight) strip.scrollTop = top - strip.clientHeight / 2;
+    }
   }, [active]);
 
   return (
@@ -50,6 +59,7 @@ export function BoxList() {
         {collection.boxes.map((b, i) => (
           <BoxTab key={b.id} box={b} index={i} active={i === collection.activeBox} />
         ))}
+        <button className="box-tab add-box-chip" onClick={() => dispatch({ type: 'addBox' })} aria-label="Add box">＋</button>
       </div>
       <p className="hint">Drag a Pokémon onto a box to move it there.</p>
     </aside>
