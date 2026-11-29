@@ -876,10 +876,19 @@ select.input, .field select { max-width: 100%; min-width: 0; width: 100%; }
   .segmented { align-self: stretch; }
   .segmented button { flex: 1; padding: 8px 6px; }
   .group-list { max-height: none; }
-  .group-card { flex-wrap: wrap; }
+  .group-card {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    grid-template-areas: 'num text text' '. count actions';
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 4px;
+  }
+  .group-num { grid-area: num; align-self: start; }
+  .group-text { grid-area: text; }
   .group-text > span { white-space: normal; }
-  .group-count { margin-left: 34px; }
-  .group-actions { margin-left: auto; }
+  .group-count { grid-area: count; }
+  .group-actions { grid-area: actions; }
   .modal-foot { flex-wrap: wrap; }
   .modal-foot .btn.primary { flex: 1; }
 
