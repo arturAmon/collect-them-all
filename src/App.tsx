@@ -20,7 +20,8 @@ import { CollectionMenu } from './components/CollectionMenu';
 import { ImportExportModal } from './components/ImportExportModal';
 import { InfoModal } from './components/InfoModal';
 import { Modal } from './components/Modal';
-import { PresetModal } from './components/PresetModal';
+import { BoxBuilder } from './components/BoxBuilder';
+import { WhatsNew, shouldShowWhatsNew } from './components/WhatsNew';
 import { SearchBox } from './components/SearchBox';
 import { AddOptions, PickerList, SidePanel } from './components/SidePanel';
 import { Sprite } from './components/Sprite';
@@ -29,7 +30,7 @@ import { Mon, Pos, StoreContext, fromLin, historyReducer, iterMons, lin, loadSta
 /** Fraction of a slot's width on each side that counts as "insert between" rather than "swap". */
 const EDGE = 0.3;
 
-type ModalState = { type: 'info'; pos: Pos } | { type: 'picker'; pos: Pos } | { type: 'preset' } | { type: 'io' } | { type: 'help' } | null;
+type ModalState = { type: 'info'; pos: Pos } | { type: 'picker'; pos: Pos } | { type: 'preset' } | { type: 'io' } | { type: 'help' } | { type: 'news' } | null;
 type DragInfo = { kind: 'mon'; from: Pos; mon: Mon; group?: string[] } | { kind: 'pick'; key: string };
 
 function Trash({ visible }: { visible: boolean }) {
@@ -42,10 +43,11 @@ function Trash({ visible }: { visible: boolean }) {
 }
 
 export default function App() {
+  const [showNewsOnStart] = useState(shouldShowWhatsNew);
   const [hist, dispatch] = useReducer(historyReducer, null, () => ({ past: [], present: loadState(), future: [] }));
   const state = hist.present;
   const collection = state.collections.find((c) => c.id === state.active) ?? state.collections[0];
-  const [modal, setModal] = useState<ModalState>(null);
+  const [modal, setModal] = useState<ModalState>(() => (showNewsOnStart ? { type: 'news' } : null));
   const [tab, setTab] = useState<'add' | 'missing'>('add');
   const [addOpts, setAddOpts] = useState<AddOptions>({ shiny: false, obtained: false });
   const [markMode, setMarkMode] = useState(false);
@@ -408,7 +410,8 @@ export default function App() {
           />
         </Modal>
       )}
-      {modal?.type === 'preset' && <PresetModal onClose={() => setModal(null)} notify={notify} />}
+      {modal?.type === 'preset' && <BoxBuilder onClose={() => setModal(null)} notify={notify} />}
+      {modal?.type === 'news' && <WhatsNew onClose={() => setModal(null)} />}
       {modal?.type === 'io' && <ImportExportModal onClose={() => setModal(null)} notify={notify} />}
       {modal?.type === 'help' && (
         <Modal title="How it works" onClose={() => setModal(null)}>
@@ -419,11 +422,20 @@ export default function App() {
             <li><strong>Click an empty slot</strong> to pick a Pokémon for it, or drag one in from the “Add Pokémon” panel.</li>
             <li><strong>Mark mode</strong> (M): click Pokémon to quickly tick them off as obtained in your real Pokémon HOME.</li>
             <li><strong>Still to obtain</strong> lists everything not yet ticked off, with its box location.</li>
-            <li><strong>Box setups</strong> builds National, Living, Shiny, generation, by-game or single-game dex layouts in one click.</li>
+            <li><strong>Box setups</strong>: build a list of groups (a generation, a game, legendaries, shiny…) and lay them out into boxes, or start from a classic template like Living Dex or Species Dex order.</li>
             <li><strong>Find a Pokémon</strong> (/ or Ctrl+K) shows where it is, or where it belongs in Dex order.</li>
             <li>Use ← → to change boxes and Ctrl+Z / Ctrl+Y to undo and redo.</li>
             <li>Everything is saved in this browser automatically. Use <strong>Import / Export</strong> for backups or to move to another device.</li>
           </ul>
+          <p className="small">
+            <button className="link-btn" onClick={() => setModal({ type: 'news' })}>See what's new</button>
+          </p>
+          <h3 className="section-title">Privacy</h3>
+          <p className="small">
+            Your boxes are saved only in this browser (local storage) so the app can remember them. Nothing is sent to us, and the app uses no cookies, no
+            accounts and no tracking. Pokémon images are loaded from pokemondb.net, and the site is hosted on GitHub Pages, so those services see a normal
+            web request from your browser.
+          </p>
           <p className="muted small">Collect Them All is a fan-made tool and isn't affiliated with Nintendo, Game Freak or The Pokémon Company. Sprites from Pokémon Database, data from PokéAPI.</p>
         </Modal>
       )}

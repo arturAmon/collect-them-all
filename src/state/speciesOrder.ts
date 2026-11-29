@@ -25,7 +25,7 @@ export const REGIONAL_EVOS: Record<string, [string, string]> = {
 };
 
 /** Paradox Pokémon: key -> [counterpart key, placement]. */
-const PARADOX: Record<string, [string, 'before' | 'after']> = {
+export const PARADOX: Record<string, [string, 'before' | 'after']> = {
   'great-tusk': ['donphan', 'before'],
   'scream-tail': ['jigglypuff', 'before'],
   'brute-bonnet': ['amoonguss', 'before'],
